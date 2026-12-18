@@ -32,8 +32,9 @@ class VercelConfigTest(unittest.TestCase):
     def test_cron_matches_the_server_collection_interval(self):
         """팀은 Pro 요금제라 30분 cron을 쓴다(GREENHOUSE_INTERVAL_SECONDS 기본 1800초와 같다).
         Hobby로 옮기면 하루 한 번보다 잦은 cron 때문에 배포가 실패하니 schedule을 하루 한 번으로 바꾼다."""
-        cron, = self.config["crons"]
-        self.assertEqual((cron["path"], cron["schedule"]), (CRON, "*/30 * * * *"))
+        crons = {c["path"]: c["schedule"] for c in self.config["crons"]}
+        # GitHub 새 작업 감지(#118)도 30분마다, Greenhouse와 15분 엇갈려 돈다
+        self.assertEqual(crons, {CRON: "*/30 * * * *", "/api/cron/github": "15,45 * * * *"})
 
     def test_root_requirements_list_packages_without_includes(self):
         """Vercel은 루트 requirements.txt의 -r 포함을 읽지 못해 빌드가 멈춘다(#92). 패키지는 루트에 직접 적는다."""
@@ -82,6 +83,23 @@ class CronTest(unittest.TestCase):
         self.collect.assert_not_called()
         with patch.dict(os.environ, CRON_SECRET=""):  # 비밀값을 안 넣고 배포하면 누구도 부를 수 없다
             self.assertEqual(self.client.get(CRON, headers={"Authorization": "Bearer "}).status_code, 401)
+
+    def test_github_cron_needs_secret_and_runs_once(self):
+        """#118: GitHub 새 작업 감지 cron도 같은 비밀값을 쓰고, 겹쳐 불리면 한 번만 돈다."""
+        import psycopg
+
+        github = "/api/cron/github"
+        for token in (None, "wrong"):
+            with self.subTest(token=token):
+                headers = {"Authorization": f"Bearer {token}"} if token else {}
+                self.assertEqual(self.client.get(github, headers=headers).status_code, 401)
+        ok = {"Authorization": "Bearer s3cret"}
+        answer = self.client.get(github, headers=ok)
+        self.assertEqual((answer.status_code, answer.json()), (200, {"checked": 0, "added": 0, "failures": 0}))
+        with psycopg.connect(test_db.URL) as other:
+            other.execute("select pg_advisory_xact_lock(80, 2)")
+            self.assertEqual(self.client.get(github, headers=ok).json(), {"skipped": True})
+        self.collect.assert_not_called()  # Greenhouse 수집과 따로 돈다
 
     def test_collects_once(self):
         response = self.cron()

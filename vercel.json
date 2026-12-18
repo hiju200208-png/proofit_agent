@@ -17,6 +17,7 @@
     { "source": "/(.*)", "destination": { "service": "web" } }
   ],
   "crons": [
-    { "path": "/api/cron/greenhouse", "schedule": "*/30 * * * *" }
+    { "path": "/api/cron/greenhouse", "schedule": "*/30 * * * *" },
+    { "path": "/api/cron/github", "schedule": "15,45 * * * *" }
   ]
 }

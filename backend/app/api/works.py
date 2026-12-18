@@ -10,7 +10,8 @@ live.create_live_app이 install로 붙인다. 쿠키 세션은 app.state.current
 - POST /api/users/{user_id}/works/github/preview  링크의 작성자 목록. 이메일은 내보내지 않는다
 - POST /api/users/{user_id}/works/github          고른 본인 작성자의 커밋만 근거로 넣는다
 - POST /api/users/{user_id}/works/github/profile/preview  프로필의 본인 커밋이 있는 공개 저장소와 커밋 수(#116)
-- POST /api/users/{user_id}/works/github/profile  고른 저장소에서 그 계정의 커밋만 근거로 넣는다
+- POST /api/users/{user_id}/works/github/profile  고른 저장소에서 그 계정의 커밋만 근거로 넣는다. 처음 요청이 새 작업 감지를 등록한다
+- POST /api/users/{user_id}/works/github/check    등록한 프로필에서 마지막 확인 이후 새 본인 커밋을 넣는다(#118)
 - POST /api/users/{user_id}/works/til             붙여넣은 글을 본인 기록(til)으로 넣는다
 - GET  /api/users/{user_id}/works/reassess        재평가가 도는 중인지, 끝났으면 공고별 결과
 - POST /api/users/{user_id}/works/reassess        재평가가 실패했을 때 다시 돌린다
@@ -29,6 +30,7 @@ from fastapi import BackgroundTasks, Depends, FastAPI
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend.app.services.github_watch import GitHubWatch, MemoryWatches
 from backend.app.services.works import MAX_PENDING, MAX_PORTFOLIO, MAX_TIL, Added, Works
 from backend.app.tools.github import GitHub, GitHubError
 from contracts import AgentResponse, Evidence, EvidenceKind, hash_evidence
@@ -102,6 +104,13 @@ class ProfileAddedOut(AddedOut):
     # 아직 넣지 않은 커밋(저장소@SHA). 다음 요청에 그대로 보내면 커밋 목록을 다시 읽지 않는다.
     # 너무 많으면 null이고, 그때는 pending 없이 다시 보낸다
     pending: list[str] | None = None
+
+
+class CheckOut(BaseModel):
+    added: int  # 새로 넣은 본인 커밋 수. 0이면 새 작업이 없다
+    left: int = 0  # 상한 때문에 다음 확인으로 넘긴 커밋 수
+    running: bool = False  # 이미 확인이 돌고 있어 이번에는 하지 않았다
+    reassessing: bool = False  # 새 근거로 저장한 공고를 다시 보는 중이다. GET works/reassess로 끝났는지 본다
 
 
 class LinkOut(BaseModel):
@@ -180,6 +189,11 @@ def _rejected(error: Exception) -> JSONResponse:
 
 def install(app: FastAPI, github: GitHub, jobs=None) -> None:
     works = Works(app.state.profiles, github)
+    # 배포는 DB 저장소를 미리 app.state.github_watches에 둔다. 없으면 메모리
+    watches = getattr(app.state, "github_watches", None) or MemoryWatches()
+    app.state.github_watches = watches
+    watch = GitHubWatch(watches, app.state.profiles, works, github, guard=app.state.session_guard)
+    app.state.github_watch = watch
     jobs = jobs or _Jobs()
     app.state.work_jobs = jobs
     Session = Annotated[str, Depends(app.state.current_session)]
@@ -248,7 +262,26 @@ def install(app: FastAPI, github: GitHub, jobs=None) -> None:
             return _rejected(error)
         with app.state.session_guard(session_id, user_id):
             added = works.save(session_id, user_id, fetched)
-        return ProfileAddedOut(**added_out(tasks, session_id, user_id, added).model_dump(), pending=fetched.pending)
+        out = ProfileAddedOut(**added_out(tasks, session_id, user_id, added).model_dump(), pending=fetched.pending)
+        if body.pending is None and fetched.profile:
+            # 이어 넣는 요청이 아닌 첫 요청에서만 등록한다. 실패를 숨기면 바꾼 저장소 선택이 조용히 버려진다(#131 리뷰).
+            # 넣은 근거와 재평가 예약은 그대로 두고 알린다. 같은 프로필을 다시 넣으면 저장한 커밋은 건너뛰고 등록만 다시 한다
+            try:
+                watch.register(session_id, user_id, fetched.profile, fetched.chosen or [])
+            except GitHubError as error:
+                log.warning("새 작업 감지 등록 실패 (%s)", type(error).__name__)
+                return _rejected(error)
+        return out
+
+    @app.post("/api/users/{user_id}/works/github/check")
+    def check_github(session_id: Session, user_id: str, tasks: BackgroundTasks) -> CheckOut:
+        # 채팅의 "새 작업 확인하기"와 정기 확인이 같은 함수를 부른다. 같은 사용자의 확인은 한 번에 하나만 돈다
+        try:
+            checked = watch.check(session_id, user_id)
+        except GitHubError as error:
+            return _rejected(error)
+        reassessing = bool(checked.result) and added_out(tasks, session_id, user_id, checked.result).reassessing
+        return CheckOut(added=len(checked.added), left=checked.left, running=checked.running, reassessing=reassessing)
 
     @app.post("/api/users/{user_id}/works/til")
     def add_til(session_id: Session, user_id: str, body: TilInput, tasks: BackgroundTasks) -> AddedOut:

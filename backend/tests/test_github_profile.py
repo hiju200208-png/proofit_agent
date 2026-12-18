@@ -28,6 +28,8 @@ def profile_github(repos, requests=None, token="t", private=(), filter_author=Tr
         path = request.url.path
         if requests is not None:
             requests.append(path)
+        if path == f"/users/{user['login']}/events/public":  # 새 작업 감지 등록(#118)이 지금 활동 위치를 읽는다
+            return httpx.Response(200, json=[])
         if path == "/graphql":
             asked = json.loads(request.content)["variables"]["login"]
             if asked != user["login"]:

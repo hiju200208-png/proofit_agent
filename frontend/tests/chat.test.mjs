@@ -36,6 +36,6 @@ test("행동의 원문은 보낸 사용자 메시지에서 그대로 꺼낸다",
 });
 
 test("모든 행동에 버튼 이름이 있다", () => {
-  for (const type of ["analyze_posting", "find_postings", "add_til", "add_portfolio", "add_github"])
+  for (const type of ["analyze_posting", "find_postings", "add_til", "add_portfolio", "add_github", "check_github"])
     assert.ok(actionLabels[type], type);
 });

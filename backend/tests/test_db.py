@@ -59,7 +59,7 @@ def tearDownModule():
 
 def clear():
     with POOL.connection() as conn:
-        conn.execute("truncate work_reassessments, greenhouse_alerts, greenhouse_watches, greenhouse_postings, "
+        conn.execute("truncate github_watches, work_reassessments, greenhouse_alerts, greenhouse_watches, greenhouse_postings, "
                      + ", ".join(TABLES))
 
 

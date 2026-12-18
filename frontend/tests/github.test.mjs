@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { MAX_ROUNDS, addAll, addedNote, githubRequest, isProfile, previewGithub } from "../src/lib/github.mjs";
+import { MAX_ROUNDS, addAll, addedNote, checkedNote, githubRequest, isProfile, previewGithub } from "../src/lib/github.mjs";
 
 const form = (values) => ({ getAll: (name) => values[name] || [] });
 
@@ -83,4 +83,11 @@ test("너무 많이 돌지 않는다", async () => {
   let calls = 0;
   await addAll(async () => (calls++, page(["x" + calls], 1)), { path: "/github", body: {} });
   assert.equal(calls, MAX_ROUNDS);
+});
+
+test("새 작업 확인 결과는 돌고 있음, 없음, 넣은 수와 남은 수로 알린다", () => {
+  assert.match(checkedNote({ running: true, added: 0 }), /이미 새 작업을 확인하고 있어요/);
+  assert.match(checkedNote({ added: 0, left: 0 }), /새로 올린 작업이 없어요/);
+  assert.equal(checkedNote({ added: 2, left: 0 }), "새 커밋 2건을 작업물로 넣었어요.");
+  assert.equal(checkedNote({ added: 30, left: 5 }), "새 커밋 30건을 작업물로 넣었어요. 남은 5건은 다음 확인 때 이어서 넣어요.");
 });

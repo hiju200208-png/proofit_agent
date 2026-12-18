@@ -70,6 +70,14 @@ class RespondTest(unittest.TestCase):
             dropped = respond(say(said), model(turn(reply="추가할게요.", action="add_github", url=url)))
             self.assertEqual((dropped.action, dropped.reply), (None, chat.MISSING["add_github"]))
 
+    def test_check_github_needs_no_input(self):
+        """#118: 새 작업 확인은 등록한 프로필로 한다. 모델이 주소나 원문 번호를 채워도 버린다."""
+        reply = respond(say("오늘 올린 커밋 반영해 줘"), model(turn(reply="새 작업을 확인할게요.", action="check_github",
+                                                               url="https://github.com/other", source_index=0)))
+        self.assertEqual(reply.action.model_dump(), {"type": "check_github", "source_index": -1, "company": "",
+                                                     "position": "", "title": "", "query": "", "url": ""})
+        self.assertEqual(reply.reply, "새 작업을 확인할게요.")
+
     def test_find_postings_needs_no_source(self):
         reply = respond(say("마케팅 공고 보여 줘"), model(turn(action="find_postings", query="마케팅")))
         self.assertEqual((reply.action.type, reply.action.query, reply.action.source_index),

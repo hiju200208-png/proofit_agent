@@ -9,6 +9,7 @@ export const actionLabels = {
   add_til: "작업 기록으로 저장하기",
   add_portfolio: "포트폴리오로 등록하기",
   add_github: "GitHub 작업물 추가하기",
+  check_github: "새 작업 확인하기",
 };
 
 // 대화 메시지(say가 있는 항목)만 골라 서버 한도 안으로 자른다. 마지막은 이번 사용자 메시지다.

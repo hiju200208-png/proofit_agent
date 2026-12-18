@@ -49,6 +49,8 @@ class Fetched:
     author_ids: list[str]
     left: int = 0
     pending: list[str] | None = None  # 프로필 등록에서 아직 넣지 않은 커밋(저장소@SHA). 다음 요청에 그대로 돌려받는다
+    profile: Profile | None = None  # 프로필 등록에서 읽은 계정과 기여 저장소. 새 작업 감지를 등록할 때 쓴다(#118)
+    chosen: list[str] | None = None  # 프로필 등록에서 사용자가 고른 저장소(정식 이름)
 
 
 def _login(url: str) -> str:
@@ -143,7 +145,8 @@ class Works:
         # 목록과 상세가 어긋나도 다른 사람의 커밋이 들어가지 않게 상세의 작성자로 다시 거른다
         items = [e for e in items if e.author_id == profile.author_id]
         rest = [f"{repo}@{sha}" for repo, sha in mine[MAX_PICKED:]]
-        return Fetched(items, [profile.author_id], left=len(rest), pending=rest if len(rest) <= MAX_PENDING else None)
+        return Fetched(items, [profile.author_id], left=len(rest), pending=rest if len(rest) <= MAX_PENDING else None,
+                       profile=profile, chosen=chosen)
 
     def save(self, session_id: str, user_id: str, fetched: Fetched) -> Added:
         """받아 둔 커밋을 근거로 저장한다. 그사이 다른 요청이 같은 커밋을 넣었어도 새 근거로 다시 세지 않는다."""

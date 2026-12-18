@@ -59,3 +59,13 @@ export function addedNote(total) {
     (total.left ? " 남은 커밋 " + total.left + "건은 같은 주소로 다시 넣으면 이어서 등록돼요." : "")
   );
 }
+
+// 등록한 프로필의 새 작업 확인(#118) 결과를 대화에 남길 문장
+export function checkedNote(result) {
+  if (result.running) return "이미 새 작업을 확인하고 있어요. 잠시 후 다시 물어봐 주세요.";
+  if (!result.added) return "새로 올린 작업이 없어요. 마지막 확인 이후 push한 본인 커밋이 없어요.";
+  return (
+    "새 커밋 " + result.added + "건을 작업물로 넣었어요." +
+    (result.left ? " 남은 " + result.left + "건은 다음 확인 때 이어서 넣어요." : "")
+  );
+}

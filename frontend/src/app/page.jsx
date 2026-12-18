@@ -33,7 +33,7 @@ import { alertInfo } from "../lib/alerts.mjs";
 import { Result } from "../components/Result";
 import ExperienceCard from "../components/ExperienceCard";
 import { uniqueWorks } from "../lib/experience.mjs";
-import { addAll, addedNote, githubRequest, previewGithub } from "../lib/github.mjs";
+import { addAll, addedNote, checkedNote, githubRequest, previewGithub } from "../lib/github.mjs";
 import { ChatAction } from "../components/ChatAction";
 import { MAX_CHARS, outgoing, withSource } from "../lib/chat.mjs";
 import { api, user, works, conversation, statuses, approvalBody, submitPosting, gatewayTimeout } from "../lib/api.mjs";
@@ -374,6 +374,18 @@ export default function Home() {
     if (action.type === "find_postings") {
       open("jobs");
       setFilter(action.query || "");
+      return;
+    }
+    if (action.type === "check_github") {
+      // 입력할 것이 없어 바로 확인한다. 새 커밋이 들어가면 저장한 공고를 다시 검토한다
+      task("GitHub에서 새 작업을 확인하고 있어요.", async () => {
+        const result = await api(works + "/github/check", "POST");
+        append({ note: checkedNote(result) });
+        if (result.reassessing) {
+          setRetry(false);
+          setChecking(true);
+        }
+      });
       return;
     }
     const key = actionModes[action.type];
