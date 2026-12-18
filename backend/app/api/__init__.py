@@ -19,6 +19,7 @@ from fastapi.responses import JSONResponse
 from psycopg_pool import PoolTimeout
 from pydantic import BaseModel, ValidationError
 
+from backend.app.services.coverage import coverage
 from backend.app.agents.base import Agents
 from backend.app.agents.experience import StaleEvidence
 from backend.app.agents.fake import FAKE_AGENTS
@@ -40,6 +41,7 @@ class Conversation(BaseModel):
     posting: Optional[Posting] = None
     pack: Optional[PrepPack] = None
     approval: Optional[Approval] = None
+    coverage: Optional[dict[str, int]] = None
 
 
 class SessionStarted(BaseModel):
@@ -163,7 +165,7 @@ def create_app(orchestrator, outbox, sessions: Sessions, *, secure_cookie: bool 
     def conversation(session_id: Session, user_id: str, posting_id: str) -> Conversation:
         state = conversation_state(session_id, user_id, posting_id)
         return Conversation(response=state.get("response"), posting=state.get("posting"), pack=state.get("pack"),
-                            approval=state.get("approval"))
+                            approval=state.get("approval"), coverage=coverage(state) or None)
 
     @app.post("/api/conversations/{user_id}/{posting_id}/approval")
     def answer(session_id: Session, user_id: str, posting_id: str, request: ApprovalRequest) -> Approval:

@@ -188,7 +188,9 @@ class WatchTest(unittest.TestCase):
                          received_at=datetime.now(timezone.utc))
 
         def add(key, text):
-            item = Evidence(evidence_id=key, version="1", kind=EvidenceKind.COMMIT, author_id="me",
+            sha = ("a" if key == "own" else "b") * 40
+            item = Evidence(evidence_id=key, version=sha, kind=EvidenceKind.COMMIT, author_id="me",
+                            url=f"https://github.com/org/team/commit/{sha}",
                             title=key, excerpt=text, location="survey.py:1")
             ids = self.profiles.add_evidence("second", "A", [item])
             return SimpleNamespace(evidence_ids=ids,
@@ -207,6 +209,9 @@ class WatchTest(unittest.TestCase):
         self.assertEqual((row["requirement_id"], row["text"], row["before"]), ("survey", "설문 분석", "unverified"))
         self.assertIn(row["after"], ("confirmed", "partial"))
         self.assertFalse(row["posting_changed"])
+        self.assertEqual(alert["changes"]["coverage"]["required"],
+                         {"before": 0, "after": 100 if row["after"] == "confirmed" else 50})
+        self.assertEqual([c["url"] for c in row["commits"]], ["https://github.com/org/team/commit/" + "a" * 40])
         # 같은 사건을 다시 기록해도 하나다. 다른 세션·사용자에게는 보이지 않는다
         graph = Orchestrator(self.agents, self.watch.outbox, self.watch.saver)
         state = graph.state("second", "A", KEY)

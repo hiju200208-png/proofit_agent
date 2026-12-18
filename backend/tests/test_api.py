@@ -120,6 +120,14 @@ class ApiTest(unittest.TestCase):
         sent = client.get("/api/outbox").json()
         self.assertEqual([s["approval_id"] for s in sent], [request["approval_id"]])
 
+    def test_conversation_coverage_survives_duplicate(self):
+        client = self.guest()
+        self.pending(client)
+        first = client.get(CONVERSATION).json()["coverage"]
+        self.assertIn("required", first)
+        client.post("/api/events", json=body("e1"))
+        self.assertEqual(client.get(CONVERSATION).json()["coverage"], first)
+
     def test_duplicate_event_is_silent(self):
         client = self.guest()
         self.pending(client)

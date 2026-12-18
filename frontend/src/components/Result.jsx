@@ -1,6 +1,8 @@
 import { ChevronDown, Check, Sparkles } from "lucide-react";
 import { reviewable, statuses } from "../lib/api.mjs";
 
+import { Coverage } from "./Coverage";
+
 export function Result({ data, onAnswer, busy }) {
   const { posting, response, approval } = data;
   const current = data.pack?.posting_version === posting?.version;
@@ -17,6 +19,7 @@ export function Result({ data, onAnswer, busy }) {
       <h2>
         {posting.company} · {posting.position}
       </h2>
+      <Coverage values={data.coverage} />
       <p>{response?.reason}</p>
       {response?.ask_user && <p className="ask">{response.ask_user}</p>}
       <details>

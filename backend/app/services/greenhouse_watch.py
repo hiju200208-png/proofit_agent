@@ -238,6 +238,8 @@ class GreenhouseWatch:
         """
         if not event.posting_id.startswith("greenhouse-") or not (changes := judgment_changes(before, after)):
             return
+        if not changes["coverage"]:
+            return
         posting = after.get("done_posting") or after.get("posting")
         if not posting:
             return

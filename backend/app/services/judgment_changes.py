@@ -3,6 +3,7 @@
 판단은 적합도 검증(A)이 정한다. 여기서는 그 결과(matches, decision)를 읽어 비교만 하고, 알림함이 보여 줄 값을 만든다.
 """
 from contracts import Decision
+from backend.app.services.coverage import commit_sources, coverage_change
 
 
 def _decision(state: dict) -> Decision | None:
@@ -49,9 +50,15 @@ def judgment_changes(before: dict, after: dict) -> dict | None:
         })
     decision_before, decision_after = _decision(before), _decision(after)
     decided = decision_after not in (None, Decision.SILENT) and decision_after != decision_before
-    if not requirements and not decided:
+    delta = coverage_change(before, after)
+    if not requirements and not decided and not delta:
         return None
+    sources = commit_sources(after)
+    for row in requirements:
+        if links := sources.get(row["requirement_id"]):
+            row["commits"] = links
     return {
+        "coverage": delta,
         "decision_before": decision_before.value if decision_before else None,
         "decision_after": decision_after.value if decision_after else None,
         "requirements": requirements,
