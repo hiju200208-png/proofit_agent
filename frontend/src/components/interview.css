@@ -1,0 +1,20 @@
+.interviewEntry { color: var(--accent); background: #f8f7ff; margin: 6px 0; }
+.deepInterview { width: min(580px, 94vw); overflow-wrap: anywhere; }
+.deepInterview .sheet { text-align: left; line-height: 1.6; }
+.deepInterview h3 { margin: 14px 0 8px; font-size: 19px; line-height: 1.5; }
+.deepInterview section { padding: 16px 0; border-top: 1px solid var(--line); }
+.deepInterview small { display: block; color: #66677c; font-size: 13px; }
+.deepInterview .ivJob, .deepInterview .ivProgress, .deepInterview .ivActions { display: flex; align-items: center; gap: 10px; }
+.deepInterview .ivJob { color: var(--accent); font-weight: 650; margin-bottom: 16px; }
+.deepInterview .ivActions { justify-content: space-between; flex-wrap: wrap; }
+.deepInterview .ivProgress { font-size: 13px; margin-bottom: 14px; }
+.deepInterview progress { flex: 1; min-width: 0; height: 8px; accent-color: var(--accent); }
+.deepInterview blockquote { margin: 12px 0; padding: 14px; background: #f6f5fe; border-radius: 12px; font-size: 14px; }
+.deepInterview blockquote small { margin-bottom: 4px; color: var(--accent); }
+.deepInterview .sheet textarea { height: 125px; resize: vertical; padding: 12px; margin: 12px 0; font-size: 15px; border: 1px solid var(--line); border-radius: 12px; }
+.deepInterview .sheet textarea:focus { border-color: var(--accent); }
+.deepInterview .sheet input { width: 100%; margin: 8px 0; font-size: 14px; }
+.deepInterview .plain { margin: 4px 6px 0 0; }
+.deepInterview a { color: var(--accent); text-decoration: underline; margin-right: 8px; }
+.deepInterview .sheet [role=alert] { color: #ae2546; }
+.deepInterview .sheet p { white-space: pre-wrap; }

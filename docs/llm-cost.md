@@ -4,6 +4,8 @@
 
 ## 측정
 
+**미측정 · AI 심층 면접 기업 검색(#133)** — 기업 자료 검색은 OpenAI Responses SDK의 웹 검색을 직접 사용한다. 기본 모델은 `gpt-5-mini`이며 `INTERVIEW_SEARCH_MODEL`로 변경할 수 있다. 검색 모델의 토큰 비용과 웹 검색 도구 비용은 아래 LangChain 집계에 포함되지 않는다. 총비용 산정 시 공급자 사용량에서 별도 확인한다. 같은 공고 상세를 유지하는 동안 동일 도메인의 성공 결과를 재사용한다. 결과가 없거나 공고를 다시 열면 재호출될 수 있다.
+
 `backend/app/llm/usage.py`가 LangChain configure hook으로 모든 LangChain 모델 호출에 콜백을 붙인다. 에이전트 코드는 고치지 않는다.
 
 | 필드 | 출처 |

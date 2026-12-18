@@ -611,7 +611,7 @@ export default function Home() {
                     anchor={i === chat.length - 1 ? resumeAnchor : undefined} />
                 ) : m.data ? (
                   <Fragment key={i}>
-                    <Result data={m.data} busy={!!busy} onAnswer={(yes) => answer(m.data, yes)} />
+                    <Result data={m.data} online={!!online && !previewOnly} busy={!!busy} onAnswer={(yes) => answer(m.data, yes)} />
                     {m.data.posting && (
                       <button className="resumeEntry" disabled={!online || !!busy}
                         onClick={() => setResumeOpen(m.data.posting)}>
