@@ -9,3 +9,4 @@ deepagents>=0.7.53,<0.8
 langgraph-checkpoint-postgres>=3.3,<4
 fastapi>=0.168,<0.169
 uvicorn>=0.57,<0.58
+pypdf>=7.4,<8

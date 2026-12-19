@@ -124,6 +124,8 @@ async def _body(request: Request, model, message: str, limit: int):
 
 
 def install(app: FastAPI) -> None:
+    from backend.app.api import documents
+    documents.install(app)
     Session = Annotated[str, Depends(app.state.current_session)]
     # 큰 모델 호출을 최대 4번 하므로 세션마다 한 번에 하나만 진단한다(이 서버 인스턴스 기준).
     running: set[str] = set()

@@ -1,5 +1,6 @@
 "use client";
 
+import { Importer } from "./Career";
 import { useState } from "react";
 import { ArrowUp, FileText, X } from "lucide-react";
 import "./resume-review.css";
@@ -26,8 +27,8 @@ const criteria = {
 };
 
 // saved(저장 공고)가 있으면 저장 공고 상세에서 연 진단이다. 공고 원문은 서버가 저장된 것을 쓴다(#113)
-export function ResumeReviewForm({ busy, onCancel, onSubmit, saved }) {
-  const [resume, setResume] = useState("");
+export function ResumeReviewForm({ initial = "", busy, onCancel, onSubmit, saved }) {
+  const [resume, setResume] = useState(initial);
   const [posting, setPosting] = useState("");
   return (
     <form className="composer resumeForm" onSubmit={(event) => {
@@ -40,6 +41,7 @@ export function ResumeReviewForm({ busy, onCancel, onSubmit, saved }) {
           <X />
         </button>
       </div>
+      <Importer limit={limit} onRead={setResume} disabled={busy} />
       <div className="resumeFields">
         <label>
           이력서

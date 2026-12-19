@@ -14,11 +14,31 @@ from backend.app.agents.fake import FAKE_AGENTS
 from backend.app.graph.orchestrator import Orchestrator
 from backend.app.graph.reassessment import reassessment_agent
 from backend.app.services.greenhouse_sync import sync_posting
-from backend.app.services.greenhouse_watch import GreenhouseWatch, collect
+from backend.app.services.greenhouse_watch import GreenhouseWatch, catalog_filters, collect
 from backend.app.services.profiles import PostgresProfiles, Profile
 from backend.app.tools.greenhouse import GreenhousePosting
 from backend.tests import test_db
 from contracts import ApprovalRequest, ApprovalStatus, Decision, Evidence, EvidenceKind, Requirement
+
+class CatalogFiltersTest(unittest.TestCase):
+    def test_ignore_incidental_words(self):
+        result = catalog_filters("Staffing Engineer", "인턴 경험 우대\n서울·도쿄 오피스 소개")
+        self.assertEqual(result, dict(location=None, seniority=None, employment=None))
+
+    def test_labeled_fields_and_title(self):
+        result = catalog_filters("Senior Engineer", "인턴 경험 우대\n근무지: 판교\n고용 형태: 정규직")
+        self.assertEqual(result, dict(location="판교", seniority="Senior", employment="정규직"))
+
+    def test_korean_suffix_and_abbreviation(self):
+        self.assertEqual(catalog_filters("Sr. Backend Engineer", "근무지: 서울시 강남구")["location"], "서울")
+        self.assertEqual(catalog_filters("Sr. Backend Engineer", "")["seniority"], "Senior")
+        self.assertEqual(catalog_filters("Jr Engineer", "근무지: 판교역 인근"),
+                         dict(location="판교", seniority="Junior", employment=None))
+        self.assertEqual(catalog_filters("Engineer", "고용 형태: 비정규직")["employment"], None)
+        self.assertEqual(catalog_filters("Strategy Lead", "")["seniority"], "Lead")
+        self.assertEqual(catalog_filters("Engineer", "경력: 경력무관")["seniority"], None)
+        self.assertEqual(catalog_filters("Engineer", "경력: 경력 3년 이상")["seniority"], "경력")
+
 
 SOURCE = GreenhousePosting("sample", 10, "Example", "Analyst", "https://example.org/job",
                            "우대 설문 분석", None, datetime(2026, 12, 16, tzinfo=timezone.utc))

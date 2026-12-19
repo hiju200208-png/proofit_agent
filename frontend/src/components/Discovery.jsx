@@ -1,3 +1,4 @@
+import { Recommendations } from "./Career";
 import { useEffect, useState } from "react";
 import { api, user } from "../lib/api.mjs";
 import { fields, preferences, proof } from "../lib/preferences.mjs";
@@ -103,7 +104,7 @@ export function Discovery({ portfolio, save, browse, busy }) {
           </div>
           {!data.portfolio ? (
             <>
-              <p>이제 포트폴리오를 등록해 주세요. 원하는 일과 이어지는 문장을 찾고, 실제 경험은 작업 기록과 별도로 대조해요.</p>
+              <p>이제 포트폴리오를 등록해 주세요. 원하는 일과 이어지는 문장을 찾고, 실제 경험은 연결 자료와 별도로 대조해요.</p>
               <button className="primary" disabled={disabled} onClick={portfolio}>포트폴리오 등록하기</button>
             </>
           ) : (
@@ -112,7 +113,9 @@ export function Discovery({ portfolio, save, browse, busy }) {
               {data.busy && <p>추천을 분석하고 있어요. 잠시 후 다시 확인해 주세요.</p>}
               {data.items?.length === 0 && !data.busy && !data.incomplete &&
                 <p>이번에 확인한 공고 중 조건과 관심 업무에 맞는 새 공고가 없어요. 조건을 넓히거나 포트폴리오에 희망 업무를 적어 보세요.</p>}
-              {data.items?.map(job => <Candidate key={job.posting_id} job={job} save={save} busy={disabled} />)}
+              {!!data.items?.length && <Recommendations jobs={data.items}>
+                {job => <Candidate key={job.posting_id} job={job} save={save} busy={disabled} />}
+              </Recommendations>}
             </>
           )}
         </>

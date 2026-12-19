@@ -1,0 +1,33 @@
+.careerNav { padding: 12px 0; gap: 8px; }
+.careerNav details { border: none; padding: 0; }
+.careerNav summary { color: #75758d; font-size: 13px; padding: 9px 14px; }
+.careerNav details:not([open]) svg { transform: rotate(-90deg); }
+.careerNav button { width: 100%; padding: 9px 14px; }
+.connections .row, .jobFilters { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.connections [aria-pressed=true] { background: var(--accent); color: white; }
+.connections .item > svg:first-child { color: var(--accent); width: 36px; height: 36px; background: #f3efff; padding: 8px; border-radius: 12px; }
+.connections h3 { font-size: 15px; margin: 22px 0 10px; }
+.sheet .importer { border: 1px solid var(--line); border-radius: 14px; min-width: 0; margin: 14px 0; padding: 12px; }
+.importer legend { font-weight: 650; font-size: 14px; }
+.importer > div { display: flex; gap: 6px; align-items: center; }
+.importer > div input { min-width: 0; flex: 1; }
+.sheet .importer button, .sheet .resumeForm button { width: auto; margin: 0; }
+.importer input[type=file] { max-width: 100%; font-size: 13px; }
+.importer small, .jobFilters small { color: #68687e; font-size: 13px; }
+.sheet textarea { height: 145px; resize: vertical; padding: 12px; border: 1px solid var(--line); border-radius: 12px; margin: 10px 0; font-size: 15px; }
+.sheet textarea:focus { border-color: var(--accent); }
+.sheet .resumeForm { padding: 0; box-shadow: none; border: 0; }
+.sheet .resumeFormHead { display: none; }
+.sheet .resumeFields { display: block; }
+.jobFilters { padding: 12px 0; }
+.jobFilters > input { flex-basis: 100%; margin-bottom: 6px; }
+.jobFilters details { padding: 0; border: 1px solid var(--line); border-radius: 12px; }
+.jobFilters summary { padding: 9px 11px; font-size: 14px; }
+.jobFilters details[open] { width: 100%; background: #f8f8fd; }
+.jobFilters details > div { max-height: 168px; overflow: auto; display: flex; gap: 8px 16px; flex-wrap: wrap; padding: 0 12px 12px; }
+.sheet .jobFilters label { display: flex; align-items: center; gap: 6px; font-size: 14px; margin: 0; cursor: pointer; }
+@media (max-width: 540px) {
+  .sheet:has(.importer) { padding: 16px; }
+  .importer > div { flex-wrap: wrap; }
+  .sheet .importer input { font-size: 14px; }
+}

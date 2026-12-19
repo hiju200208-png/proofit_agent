@@ -6,7 +6,7 @@ const MAX_TOTAL = 60000;
 export const actionLabels = {
   analyze_posting: "이 공고 분석하기",
   find_postings: "공고 찾기 열기",
-  add_til: "작업 기록으로 저장하기",
+  add_til: "포트폴리오 연동 열기",
   add_portfolio: "포트폴리오로 등록하기",
   add_github: "GitHub 작업물 추가하기",
 };

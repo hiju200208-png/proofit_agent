@@ -2,11 +2,9 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import {
   ArrowUp,
-  ArrowUpRight,
   Bell,
   BookOpen,
   BriefcaseBusiness,
-  Check,
   ChevronDown,
   ChevronRight,
   CircleHelp,
@@ -16,7 +14,6 @@ import {
   Inbox,
   Menu,
   MessageSquareText,
-  NotebookPen,
   PanelLeft,
   Plus,
   RotateCcw,
@@ -40,10 +37,13 @@ import { api, user, works, conversation, statuses, approvalBody, submitPosting, 
 
 import { Discovery } from "../components/Discovery";
 
+import { Library, Importer, JobFilters } from "../components/Career";
+import { matching } from "../lib/career.mjs";
+
 const modes = {
-  chat: ["대화", MessageSquareText, "무엇이든 물어보세요. 공고를 붙여넣거나 한 일을 적어도 돼요."],
+  chat: ["대화", MessageSquareText, "취업 준비에 관해 무엇이든 물어보세요."],
   job: ["공고 분석", BriefcaseBusiness, "관심 있는 채용 공고 내용을 붙여넣어 주세요."],
-  til: ["작업 기록", NotebookPen, "오늘 맡은 일과 결과를 적어 주세요."],
+  til: ["경험 자료", FileText, "자료를 가져와 주세요."],
   portfolio: ["포트폴리오", FileText, "현재 작성한 포트폴리오 내용을 붙여넣어 주세요."],
   github: ["GitHub", GitBranch, "공개 GitHub 저장소·커밋 주소나 프로필 주소(github.com/계정)를 입력하세요."],
 };
@@ -51,20 +51,23 @@ const sections = {
   discover: ["맞춤 공고", Compass],
   jobs: ["공고 찾기", Search],
   saved: ["저장한 공고", BookOpen],
-  library: ["내 작업물", FolderOpen],
+  library: ["포트폴리오 연동", FolderOpen],
+  manage: ["이력서 관리", FileText],
+  review: ["이력서 진단", FileText],
+  job: ["공고 직접 분석", BriefcaseBusiness],
   outbox: ["모의 지원함", Inbox],
   alerts: ["새 소식", Bell],
   guide: ["사용 가이드", CircleHelp],
   reset: ["기록 초기화", RotateCcw],
 };
-const shortcuts = [
-  ["discover", Compass, "맞춤 공고", "희망 조건과 포트폴리오로 찾기"],
-  ["til", NotebookPen, "작업 기록 추가", "보류한 공고 다시 검토하기"],
-  ["portfolio", FileText, "포트폴리오 등록", "지원할 문장 준비하기"],
+const groups = [
+  ["채용 공고", ["jobs", "discover", "saved", "job"]],
+  ["내 커리어", ["library", "manage"]],
+  ["지원 준비", ["review", "outbox"]],
 ];
 const limits = { chat: MAX_CHARS, til: 20000, portfolio: 30000, github: 500 };
 // 대화가 고른 행동을 실행할 입력 모드
-const actionModes = { analyze_posting: "job", add_til: "til", add_portfolio: "portfolio", add_github: "github" };
+const actionModes = { analyze_posting: "job", add_portfolio: "portfolio", add_github: "github" };
 const failure = "서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.";
 
 function Dialog({ title, close, children }) {
@@ -121,6 +124,9 @@ export default function Home() {
   const [chat, setChat] = useState([]);
   const [authors, setAuthors] = useState(null);
   const [retry, setRetry] = useState(false);
+  const [selected, change] = useState({});
+  const [resume, remember] = useState("");
+  const [notionLinks, setNotionLinks] = useState([]);
   const [filter, setFilter] = useState("");
   const [checking, setChecking] = useState(false);
   // false: 닫힘, true: 공고도 붙여넣는 진단, 공고 객체: 저장 공고 상세에서 연 진단(#113)
@@ -135,16 +141,18 @@ export default function Home() {
     reading = useRef(0),
     session = useRef(null);
   const count = alerts.filter((a) => !a.read_at).length;
-  const [modeLabel, ModeIcon, placeholder] = modes[mode];
+  const [modeLabel, , placeholder] = modes[mode];
 
   function append(...messages) {
     setChat((old) => [...old, ...messages]);
   }
   function clear() {
+    setNotionLinks([]);
+    remember("");
+    setResumeOpen(false);
     fromDiscovery.current = false;
     pendingPosting.current = null;
     runId.current++;
-    // 세션이 끝나도(401) 진단 폼에 붙여 넣은 이력서와 공고는 남긴다. 다시 시도할 수 있게 한다.
     reading.current++;
     setChat([]);
     setAlerts([]);
@@ -278,11 +286,13 @@ export default function Home() {
       setBusy("");
     }
   }
-  function choose(key) {
+  function choose(id) {
+    const key = ["web", "file"].includes(id) ? "til" : id;
+    if (key === "til") setDrafts(old => ({...old, til: ""}));
     fromDiscovery.current = panel === "discover" && key === "portfolio";
     setPrefill({});
     setMode(key);
-    setPanel("");
+    setPanel("entry");
     setSide(false);
     setProblem("");
     setAuthors(null);
@@ -302,6 +312,15 @@ export default function Home() {
     input.current?.focus();
   }
   function open(key) {
+    if (key === "job") return choose("job");
+    if (key === "review") {
+      setSide(false);
+      setProblem("");
+      setResumeOpen(true);
+      setPanel("review");
+      return;
+    }
+    change({});
     setItems([]);
     setFilter("");
     setProblem("");
@@ -347,6 +366,12 @@ export default function Home() {
     setProblem("");
     if (mode === "chat") {
       const value = text.trim();
+      const jump = /이력서.*(진단|검토|분석)/.test(value) ? "review" : /맞춤\s*공고/.test(value) ? "discover" : null;
+      if (jump && value.length < 80 && /해\s*줘|하자|시작|열어|보고 싶/.test(value)) {
+        setText("");
+        append({ mine: value }, { note: "아래 버튼으로 시작할 수 있어요.", jump });
+        return;
+      }
       const messages = outgoing(chat, value);
       task("답을 준비하고 있어요.", async () => {
         // 답을 받은 뒤에만 대화에 남기고 입력창을 비운다. 실패하면 입력이 그대로 남아 다시 보낼 수 있다
@@ -376,6 +401,7 @@ export default function Home() {
       setFilter(action.query || "");
       return;
     }
+    if (action.type === "add_til") return open("library");
     const key = actionModes[action.type];
     const value = key === "github" ? action.url : action.source;
     if (!value) return;
@@ -473,10 +499,11 @@ export default function Home() {
     if (!busy) {
       if (panel === "submit" && prefill.fromChat) {
         setDrafts((old) => ({ ...old, [mode]: prefill.draft || "" }));
-        setMode("chat");
         setAuthors(null);
       }
       setPrefill({});
+      setResumeOpen(false);
+      setMode("chat");
       setPanel("");
       setProblem("");
     }
@@ -492,9 +519,7 @@ export default function Home() {
     </p>
   );
   const list = panel === "alerts" ? alerts : panel === "saved" ? posts : items;
-  const visible = list.filter((i) =>
-    [i.company, i.position].join(" ").toLowerCase().includes(filter.trim().toLowerCase()),
-  );
+  const visible = matching(list, filter, selected);
   function reviewResume(fields) {
     const current = runId.current;
     const saved = resumeSaved;
@@ -506,6 +531,7 @@ export default function Home() {
       const mine = saved ? `${saved.company} ${saved.position} 공고로 이력서 진단 요청` : "지원 공고에 맞춰 이력서 진단 요청";
       append({ mine }, { resume: review });
       setResumeOpen(false);
+      setPanel("");
     });
   }
 
@@ -534,7 +560,11 @@ export default function Home() {
           <SquarePen />새 대화
           <Plus />
         </button>
-        <nav>{["discover", "jobs", "saved", "library", "outbox"].map(nav)}</nav>
+        <nav className="careerNav">{groups.map(([label, keys]) =>
+          <details open key={label}>
+            <summary>{label}<ChevronDown size={15} /></summary>
+            {keys.map(nav)}
+          </details>)}</nav>
         <div className="recent">
           <small>공고별 대화</small>
           {recent.length ? (
@@ -555,6 +585,7 @@ export default function Home() {
           )}
         </div>
         <nav className="bottom">
+          {nav("alerts")}
           {nav("guide")}
           {!account?.label && nav("reset")}
         </nav>
@@ -589,7 +620,7 @@ export default function Home() {
           </button>
         </header>
         <div className={chat.length ? "stage active" : "stage"}>
-          {!chat.length ? !resumeOpen && (
+          {!chat.length ? (
             <div className="welcome">
               <Flight />
               <h1>
@@ -614,7 +645,7 @@ export default function Home() {
                     <Result data={m.data} busy={!!busy} onAnswer={(yes) => answer(m.data, yes)} />
                     {m.data.posting && (
                       <button className="resumeEntry" disabled={!online || !!busy}
-                        onClick={() => setResumeOpen(m.data.posting)}>
+                        onClick={() => { setResumeOpen(m.data.posting); setPanel("review"); }}>
                         <FileText aria-hidden="true" /> 이 공고로 이력서 진단
                       </button>
                     )}
@@ -622,6 +653,7 @@ export default function Home() {
                 ) : (
                   <Fragment key={i}>
                     <div className={(m.mine ? "mine" : "note") + (m.say ? " said" : "")}>{m.mine || m.note}</div>
+                    {m.jump && <button className="plain" disabled={!!busy} onClick={() => open(m.jump)}>{sections[m.jump][0]} 열기</button>}
                     {m.action && <ChatAction action={m.action} busy={!!busy} onRun={() => run(m.action)} />}
                   </Fragment>
                 ),
@@ -664,26 +696,17 @@ export default function Home() {
                 재평가 다시 시도
               </button>
             )}
-            {resumeOpen ? (
-              <ResumeReviewForm key={resumeSaved?.posting_id || "paste"} saved={resumeSaved} busy={!!busy}
-                onSubmit={reviewResume} onCancel={() => setResumeOpen(false)} />
-            ) : (
-              <button className="resumeEntry" disabled={!online || !!busy} onClick={() => setResumeOpen(true)}>
-                <FileText aria-hidden="true" /> 이력서 진단
-              </button>
-            )}
-            <div className="composer" hidden={resumeOpen}>
+            <div className="composer">
               <textarea
                 ref={input}
-                aria-label={modeLabel}
-                placeholder={placeholder}
-                value={text}
-                maxLength={limits[mode]}
+                aria-label="대화"
+                placeholder={modes.chat[2]}
+                value={drafts.chat || ""}
+                maxLength={limits.chat}
                 disabled={!!busy}
-                onChange={(e) => setText(e.target.value)}
+                onChange={(e) => setDrafts(old => ({ ...old, chat: e.target.value }))}
                 onKeyDown={(e) => {
                   if (e.key !== "Enter" || e.nativeEvent.isComposing || !online) return;
-                  // 대화는 Enter로 보내고 Shift+Enter로 줄을 바꾼다. 다른 모드는 지금처럼 Ctrl+Enter로 보낸다
                   if (e.ctrlKey || e.metaKey || (mode === "chat" && !e.shiftKey)) {
                     e.preventDefault();
                     send();
@@ -691,42 +714,11 @@ export default function Home() {
                 }}
               />
               <div className="tools">
-                <button
-                  className="plus"
-                  aria-label="작업물 추가"
-                  disabled={!!busy}
-                  onClick={() => open("add")}
-                >
-                  <Plus />
-                </button>
-                <button className="mode" disabled={!!busy} onClick={() => open("modes")}>
-                  <ModeIcon />
-                  {modeLabel}
-                  <ChevronDown />
-                </button>
                 <button className="send" disabled={!online || !!busy} onClick={send} aria-label="입력 보내기">
                   <ArrowUp />
                 </button>
               </div>
             </div>
-            {!chat.length && !resumeOpen && (
-              <div className="shortcuts">
-                {shortcuts.map(([key, Icon, title, desc]) => (
-                  <button
-                    key={key}
-                    disabled={!!busy || (!online && key === "discover")}
-                    onClick={() => (key === "discover" ? open(key) : choose(key))}
-                  >
-                    <span className={key}>
-                      <Icon />
-                    </span>
-                    <ArrowUpRight className="out" />
-                    <strong>{title}</strong>
-                    <small>{desc}</small>
-                  </button>
-                ))}
-              </div>
-            )}
           </div>
         </div>
         <footer>Proofit은 지원 준비를 도와드려요. 실제 지원은 직접 진행해 주세요.</footer>
@@ -736,7 +728,7 @@ export default function Home() {
           title={
             (panel === "account" || panel === "loginFailed" ? (account?.label ? "내 계정" : "Proofit 로그인") : null) ||
             sections[panel]?.[0] ||
-            (panel === "add" ? "작업물 추가" : panel === "modes" ? "무엇을 입력할까요?" : modeLabel)
+            modeLabel
           }
           close={close}
         >
@@ -767,20 +759,32 @@ export default function Home() {
               )}
             </div>
           )}
-          {["modes", "add"].includes(panel) &&
-            Object.entries(modes)
-              .filter(([k]) => k !== "chat" || panel === "modes")
-              .filter(([k]) => panel === "modes" || k !== "job")
-              .map(([k, [title, Icon, desc]]) => (
-                <button className="item" key={k} onClick={() => choose(k)}>
-                  <Icon />
-                  <span>
-                    {title}
-                    <small>{desc}</small>
-                  </span>
-                  {k === mode && <Check />}
-                </button>
-              ))}
+          {panel === "review" && resumeOpen && (
+            <ResumeReviewForm key={resumeSaved?.posting_id || "paste"} initial={resume} saved={resumeSaved}
+              busy={!!busy} onSubmit={reviewResume} onCancel={close} />
+          )}
+          {panel === "manage" && <>
+            <p>이 탭에서만 이력서를 유지하고 진단할 때 불러와요. 새로고침하면 지워져요.</p>
+            <Importer limit={20000} onRead={remember} />
+            <textarea aria-label="이력서 본문" value={resume} onChange={e => remember(e.target.value)} maxLength={20000}
+              placeholder="가져온 본문을 확인하거나 이력서를 붙여넣으세요." />
+            <div className="row"><button className="plain" onClick={() => remember("")}>비우기</button>
+              <button className="primary" disabled={!resume.trim()} onClick={() => open("review")}>이력서 진단</button></div>
+          </>}
+          {panel === "entry" && <>
+            {["portfolio", "til"].includes(mode) &&
+              <Importer limit={limits[mode]} disabled={!!busy}
+                onRead={(body, name) => {
+                  setText(body);
+                  setPrefill({ title: (name.startsWith("https://") ? new URL(name).hostname : name).slice(0, 200) });
+                }} />}
+            {mode === "github" ?
+              <input aria-label="GitHub 주소" placeholder={placeholder} value={text} onChange={e => setText(e.target.value)} maxLength={500} /> :
+              <textarea aria-label={modeLabel} value={text} onChange={e => setText(e.target.value)}
+                readOnly={mode === "til"} placeholder={placeholder} maxLength={limits[mode]} />}
+            <p>{text.length.toLocaleString()}{limits[mode] && " / " + limits[mode].toLocaleString()}자</p>
+            <button className="primary" disabled={!!busy || !text.trim()} onClick={send}>내용 확인하기</button>
+          </>}
           {panel === "submit" && (
             <form onSubmit={submit}>
               {mode === "job" ? (
@@ -839,7 +843,7 @@ export default function Home() {
                   <p>
                     {mode === "portfolio"
                       ? "저장하면 기존 제출용 문서가 교체됩니다. 문서 자체는 성과를 입증하는 근거가 되지 않아요."
-                      : "개인 기록은 본인 진술로 표시돼요. 새 기록을 추가하면 보류 공고를 다시 검토합니다."}
+                      : "가져온 경험 자료는 본인 진술로 표시돼요. 본인 자료만 등록하세요. 추가하면 보류 공고를 다시 검토합니다."}
                   </p>
                 </>
               )}
@@ -855,11 +859,10 @@ export default function Home() {
           {panel === "guide" && (
             <>
               <ol>
-                <li>대화창에 질문하거나 공고·작업 기록을 붙여넣으세요. 필요한 기능을 버튼으로 제안하고, 누른 뒤 확인해야 실행돼요.</li>
-                <li>입력 모드를 공고 분석으로 바꾸면 공고 내용을 붙여넣고 기업명과 직무를 직접 입력할 수 있어요.</li>
-                <li>
-                  입력창의 + 버튼에서 작업 기록이나 공개 GitHub 링크를 선택하면 보류 공고를 다시 검토해요.
-                </li>
+                <li>대화에서 제안한 기능은 버튼을 눌러 열 수 있어요.</li>
+                <li>채용 공고에서 공고를 찾거나 직접 분석할 수 있어요.</li>
+                <li>내 커리어에서 GitHub와 경험 자료를 추가하면 보류 공고를 다시 검토해요.</li>
+                <li>지원 준비에서 이력서를 진단하거나 저장한 공고의 면접 질문을 연습하세요.</li>
                 <li>포트폴리오는 수정할 원문으로 사용해요. 검토 후 승인한 문장만 모의 지원함에 남아요.</li>
               </ol>
               <p>개인정보와 비밀 키는 입력하지 마세요. 게스트 기록은 이 브라우저에서만 이어집니다.</p>
@@ -887,34 +890,20 @@ export default function Home() {
               </button>
             </>
           )}
-          {panel === "library" && (
-            <div className="row">
-              {["til", "portfolio", "github"].map((k) => (
-                <button key={k} className="plain" onClick={() => choose(k)}>
-                  {modes[k][0]} +
-                </button>
-              ))}
-            </div>
-          )}
-          {["saved", "jobs"].includes(panel) && (
-            <input
-              type="search"
-              placeholder="기업명 또는 직무 검색"
-              aria-label="공고 검색"
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-            />
-          )}
+          {panel === "library" && <Library links={notionLinks} setLinks={setNotionLinks} choose={choose} items={items} busy={!!busy} />}
+          {panel === "jobs" && <JobFilters jobs={items} query={filter} search={setFilter} selected={selected} change={change} />}
+          {panel === "saved" && <input type="search" placeholder="기업명 또는 직무 검색" aria-label="공고 검색"
+            value={filter} onChange={e => setFilter(e.target.value)} />}
           {["saved", "jobs", "library", "alerts", "outbox"].includes(panel) && !busy && !problem && (
             <>
-              {!visible.length && (
+              {!visible.length && !(panel === "library" && notionLinks.length) && (
                 <p className="empty">
-                  {filter
+                  {filter || Object.values(selected).some(v => v.length)
                     ? "검색 결과가 없어요."
                     : {
                         saved: "아직 저장한 공고가 없어요.",
                         jobs: "현재 수집된 공고가 없어요.",
-                        library: "작업 기록이나 포트폴리오를 등록해 보세요.",
+                        library: "위에서 첫 자료를 추가해 보세요.",
                         alerts: "저장한 공고에 중요한 변화가 생기면 알려드릴게요.",
                         outbox: "검토 후 승인한 문장이 여기에 표시돼요.",
                       }[panel]}
@@ -944,6 +933,7 @@ export default function Home() {
                     <button className="item" onClick={() => selectPosting(i)}>
                       <span>
                         {i.company} · {i.position}
+                        {panel === "jobs" && <small>{[i.location, i.seniority, i.employment].filter(Boolean).join(" · ")}</small>}
                         <small>
                           {panel === "alerts"
                             ? (i.read_at ? "읽음 · " : "새 소식 · ") + alertInfo(i).cause
